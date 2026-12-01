@@ -15,8 +15,14 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
-var logger *zap.Logger
-var sugarLogger *zap.SugaredLogger
+var logger *zap.Logger             //Zap 原生 Logger，使用结构化日志。
+var sugarLogger *zap.SugaredLogger //sugarLogger：SugaredLogger，提供更方便的日志记录方式。
+//logger 版本
+//logger.Info("用户登录",
+//    zap.String("username", "Tom"),
+//)
+//而 Sugar 版本可以写成：
+//sugarLogger.Infof("用户 %s 登录成功", "Tom")
 
 func InitLogger() {
 	writeSyncer := getLogWriter()
@@ -31,22 +37,21 @@ func getEncoder() zapcore.Encoder {
 	//日志的不同编码形式
 	//return zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig())
 	encoderConfig := zapcore.EncoderConfig{
-		TimeKey:       "ts",
-		LevelKey:      "level",
-		NameKey:       "logger",
-		CallerKey:     "caller",
-		FunctionKey:   zapcore.OmitKey,
-		MessageKey:    "msg",
-		StacktraceKey: "stacktrace",
-		LineEnding:    zapcore.DefaultLineEnding,
-		EncodeLevel:   zapcore.LowercaseLevelEncoder,
-		//ISO8601TimeEncoder:更改一下时间的记录形式
+		TimeKey:        "ts",
+		LevelKey:       "level",
+		NameKey:        "logger",
+		CallerKey:      "caller",
+		FunctionKey:    zapcore.OmitKey,
+		MessageKey:     "msg",
+		StacktraceKey:  "stacktrace",
+		LineEnding:     zapcore.DefaultLineEnding,
+		EncodeLevel:    zapcore.LowercaseLevelEncoder,
 		EncodeTime:     zapcore.ISO8601TimeEncoder,
 		EncodeDuration: zapcore.SecondsDurationEncoder,
 		EncodeCaller:   zapcore.ShortCallerEncoder,
 	}
 
-	return zapcore.NewConsoleEncoder(encoderConfig)
+	return zapcore.NewConsoleEncoder(encoderConfig) //ConsoleEncoder 会输出更适合人阅读的日志格式
 }
 
 //func getLogWriter() zapcore.WriteSyncer {
@@ -73,19 +78,22 @@ func getLogWriter() zapcore.WriteSyncer {
 	return zapcore.AddSync(lumberJackLogger)
 }
 
+// 演示如何记录日志，如何在普通 Go 代码中使用 Zap。
 func simpleHttpGet(url string) {
-	resp, err := http.Get(url)
+	//用来向指定 URL 发送 HTTP GET 请求，并获取服务器返回的响应。
+	resp, err := http.Get(url) //当 Go 发送 HTTP 请求后，服务器会返回一个响应，resp 就是这个响应对象。
 	if err != nil {
 		sugarLogger.Error(
 			"Error fetching url..",
 			zap.String("url", url),
 			zap.Error(err))
-	} else {
-		sugarLogger.Info("Success..",
-			zap.String("statusCode", resp.Status),
-			zap.String("url", url))
-		resp.Body.Close()
+		return
 	}
+	defer resp.Body.Close() //关闭 HTTP 响应的请求体（Body），释放相关资源。
+	sugarLogger.Info("Success..",
+		zap.String("statusCode", resp.Status),
+		zap.String("url", url))
+
 }
 
 // GinLogger 接收gin框架默认的日志
@@ -165,11 +173,10 @@ func GinRecovery(logger *zap.Logger, stack bool) gin.HandlerFunc {
 //			logger.Info("test for log rotate...")
 //		}
 //		simpleHttpGet("www.sogo.com")
-//		simpleHttpGet("http://www.sogo.com")
+//		simpleHttpGet("http://www.sogo.com")//就是向sogo发送一个 GET 请求，意思是：我想获取你这个服务器上的资源
 //	}
 func main() {
 	InitLogger()
-	//r := gin.Default()
 	r := gin.New()
 	//在gin框架中使用自己的zap日志库
 	r.Use(GinLogger(logger), GinRecovery(logger, true))
@@ -177,5 +184,4 @@ func main() {
 		c.String(http.StatusOK, "hello world")
 	})
 	r.Run()
-
 }
